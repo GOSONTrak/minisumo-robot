@@ -4,8 +4,13 @@ Le robot A (superviseur) apprend contre le robot B (cerveau C++, stratégie au c
 Observation : 12 valeurs (6 ToF, 3 lignes, 2 vitesses de roues, gyro), identiques à minisumo_core.
 Action : 2 rapports cycliques [-1, 1], appliqués toutes les 32 ms.
 
+Apprentissage progressif (curriculum) : l'adversaire est d'abord immobile, puis « prudente », puis « attaque ».
+On passe au niveau suivant quand l'IA gagne au moins 70 % des 100 derniers combats du niveau courant.
+20 % des épisodes rejouent un niveau déjà maîtrisé, pour ne pas l'oublier.
+La progression est écrite dans journaux/progression_ia.csv.
+
 Arguments :
-  --pas=300000        nombre de pas d'entraînement
+  --pas=1000000       nombre de pas d'entraînement
   --reprendre         repart du dernier modèle enregistré
   --evaluer           joue avec le modèle entraîné, sans apprendre
 Le modèle est enregistré dans modeles/ppo_minisumo.zip ; outils/export_politique.py le convertit
@@ -62,6 +67,30 @@ class EnvSumo(gym.Env):
         self.observation_space = gym.spaces.Box(-1.5, 1.5, (TAILLE_OBS,), np.float32)
         self.action_space = gym.spaces.Box(-1.0, 1.0, (2,), np.float32)
         self.victoires = self.defaites = self.episodes = 0
+        self.niveau = 0                       # 0 immobile, 1 prudente, 2 attaque
+        self.niveau_episode = 0
+        self.historique = []                  # issues (1 victoire, 0 sinon) au niveau courant
+        self.journal = open(os.path.join(RACINE, "journaux", "progression_ia.csv"), "a", encoding="utf-8")
+        if self.journal.tell() == 0:
+            self.journal.write("episode,niveau,adversaire,issue,recompense,duree_s,taux_victoire_100\n")
+
+    NIVEAUX = ["immobile", "prudente", "attaque"]
+
+    def _commande_adversaire(self, niveau):
+        if niveau == 0:
+            msg = "CMD robot_b strategie=manuel g=0 d=0 directe=1"
+        else:
+            msg = f"CMD robot_b strategie={self.NIVEAUX[niveau]}"
+        self.tx.send((msg + "\x00").encode("utf-8"))
+
+    def _cap_vers_adversaire(self):
+        """cos de l'angle entre l'avant du robot et la direction de l'adversaire."""
+        m = self.moi.getOrientation()          # matrice 3x3 ligne par ligne ; colonne 0 = axe x (avant)
+        ax, ay = m[0], m[3]
+        a, b = self.moi.getPosition(), self.adv.getPosition()
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(dx, dy) or 1e-6
+        return (ax * dx + ay * dy) / (math.hypot(ax, ay) * n)
 
     # ------------------------------------------------------------------ outils
     def _avancer(self, n):
@@ -91,13 +120,34 @@ class EnvSumo(gym.Env):
             n.getField("rotation").setSFRotation([0, 0, 1, th])
             n.resetPhysics()
 
+    def _fin_episode(self, issue):
+        self.episodes += 1
+        taux = None
+        if self.niveau_episode == self.niveau:
+            self.historique.append(1 if issue == "victoire" else 0)
+            self.historique = self.historique[-100:]
+            taux = sum(self.historique) / len(self.historique)
+            if len(self.historique) >= 100 and taux >= 0.7 and self.niveau < 2:
+                self.niveau += 1
+                self.historique = []
+                print(f"[IA] *** Niveau suivant : adversaire « {self.NIVEAUX[self.niveau]} » (épisode {self.episodes}) ***")
+        self.journal.write(f"{self.episodes},{self.niveau_episode},{self.NIVEAUX[self.niveau_episode]},{issue},"
+                           f"{self.recompense_totale:.2f},{self.sup.getTime() - self.t0:.1f},{'' if taux is None else round(taux, 3)}\n")
+        self.journal.flush()
+        if self.episodes % 50 == 0:
+            t = sum(self.historique) / max(1, len(self.historique))
+            print(f"[IA] épisodes {self.episodes} | niveau {self.NIVEAUX[self.niveau]} | victoires (100 derniers) {t:.0%}")
+
     # ------------------------------------------------------------------ API gym
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         self.m_g.setTorque(0); self.m_d.setTorque(0)
         self._placer()
         self._avancer(2)
+        self.niveau_episode = self.niveau if (self.niveau == 0 or random.random() > 0.2) else random.randint(0, self.niveau - 1)
+        self._commande_adversaire(self.niveau_episode)
         self.tx.send(b"START 0\x00")          # l'adversaire démarre sans délai pendant l'entraînement
+        self.recompense_totale = 0.0
         self.ang = (self.e_g.getValue(), self.e_d.getValue())
         self.t0 = self.sup.getTime()
         self.dist_prec = self._distance()
@@ -112,25 +162,33 @@ class EnvSumo(gym.Env):
         obs = self._obs()
 
         dist = self._distance()
-        b = self.adv.getPosition(); r_adv = math.hypot(b[0], b[1])
+        a = self.moi.getPosition(); b = self.adv.getPosition()
+        r_moi, r_adv = math.hypot(a[0], a[1]), math.hypot(b[0], b[1])
+        cap = self._cap_vers_adversaire()
+
         r = -0.002                                            # chaque pas coûte un peu : il faut conclure vite
         r += 1.0 * (self.dist_prec - dist)                    # se rapprocher de l'adversaire
-        if dist < 0.13:
-            r += 3.0 * (r_adv - self.r_adv_prec)              # le pousser vers l'extérieur
+        r += 0.01 * cap                                       # rester face à lui
+        if dist < 0.13 and cap > 0.7:
+            r += 0.01 + 5.0 * (r_adv - self.r_adv_prec)       # contact frontal et poussée vers l'extérieur
+        if r_moi > 0.28:
+            r -= 0.04 * (r_moi - 0.28) / 0.105                # danger croissant près du bord
         if any(v > self.p["seuil_ligne"] for v in self.ligne_brute):
-            r -= 0.02                                         # mordre la bordure blanche est dangereux
+            r -= 0.05                                         # capteur de ligne sur la bordure blanche
         self.dist_prec, self.r_adv_prec = dist, r_adv
 
-        terminated, info = False, {}
-        if hors_dohyo(self.moi.getPosition()):
-            r -= 10.0; terminated = True; self.defaites += 1; info["issue"] = "defaite"
+        terminated, info, issue = False, {}, None
+        if hors_dohyo(a):
+            r -= 10.0; terminated = True; self.defaites += 1; issue = "defaite"
         elif hors_dohyo(b):
-            r += 10.0; terminated = True; self.victoires += 1; info["issue"] = "victoire"
-        truncated = (self.sup.getTime() - self.t0) > self.DUREE_MAX
-        if terminated or truncated:
-            self.episodes += 1
-            if self.episodes % 50 == 0:
-                print(f"[IA] épisodes {self.episodes} : victoires {self.victoires}, défaites {self.defaites}")
+            r += 10.0; terminated = True; self.victoires += 1; issue = "victoire"
+        truncated = (not terminated) and (self.sup.getTime() - self.t0) > self.DUREE_MAX
+        if truncated:
+            r -= 2.0; issue = "nul"                           # un nul vaut mieux qu'une défaite, mais pas plus
+        self.recompense_totale += r
+        if issue:
+            info["issue"] = issue
+            self._fin_episode(issue)
         return obs, r, terminated, truncated, info
 
 
@@ -151,7 +209,7 @@ if "--evaluer" in args:
             obs, _ = env.reset()
 else:
     sup.simulationSetMode(Supervisor.SIMULATION_MODE_FAST)
-    total = int(args.get("--pas", 300000))
+    total = int(args.get("--pas", 1000000))
     if "--reprendre" in args and os.path.exists(CHEMIN_MODELE + ".zip"):
         modele = PPO.load(CHEMIN_MODELE, env=env)
     else:

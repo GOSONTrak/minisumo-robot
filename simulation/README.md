@@ -52,9 +52,9 @@ Le script affiche le dépassement, le temps de montée et l'erreur de l'EKF par 
 On règle ensuite `pid_kp`, `pid_ki` et `ekf_*` dans `config/parametres.txt`. On peut aussi les régler en direct depuis MQTT (voir ci-dessous).
 
 ### 3. `entrainement_ia.wbt` : entraîner une IA
-Ouvrir la scène : l'entraînement démarre en mode rapide (300 000 pas par défaut, `--pas=` pour changer). Les sauvegardes vont dans `modeles/` tous les 50 000 pas.
+Ouvrir la scène : l'entraînement démarre en mode rapide (1 000 000 pas par défaut, avec un adversaire immobile, puis « prudente », puis « attaque », selon le taux de victoire ; progression dans `journaux/progression_ia.csv`). Les sauvegardes vont dans `modeles/` tous les 50 000 pas.
 - Pour suivre l'apprentissage : `tensorboard --logdir journaux/tensorboard`.
-- Pour voir l'IA jouer : remplacer `--pas=300000` par `--evaluer`.
+- Pour voir l'IA jouer : remplacer `--pas=1000000` par `--evaluer`.
 - Pour la passer en C++ (Webots et ESP32) :
   ```
   python outils/export_politique.py

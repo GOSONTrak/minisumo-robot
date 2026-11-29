@@ -35,7 +35,7 @@ DEF ROBOT_A MiniSumo {
   translation -0.15 0 0.0254
   name "robot_a"
   controller "entrainement_ia"
-  controllerArgs [ "--pas=300000" ]
+  controllerArgs [ "--pas=1000000" ]
   supervisor TRUE
 }
 DEF ROBOT_B MiniSumo {
