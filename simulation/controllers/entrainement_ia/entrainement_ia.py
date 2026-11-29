@@ -42,7 +42,7 @@ CHEMIN_MODELE = os.path.join(DOSSIER_MODELES, "ppo_minisumo")
 class EnvSumo(gym.Env):
     metadata = {"render_modes": []}
     REPETITION = 4            # 4 x 8 ms = une décision toutes les 32 ms
-    DUREE_MAX = 20.0          # s par épisode
+    DUREE_MAX = 30.0          # s par épisode
 
     def __init__(self, sup, p):
         super().__init__()
@@ -171,6 +171,9 @@ class EnvSumo(gym.Env):
         r += 0.01 * cap                                       # rester face à lui
         if dist < 0.13 and cap > 0.7:
             r += 0.01 + 5.0 * (r_adv - self.r_adv_prec)       # contact frontal et poussée vers l'extérieur
+            soulevement = b[2] - 0.0254                       # hauteur gagnée par l'adversaire (lame dessous)
+            if soulevement > 0.001:
+                r += 0.05 * min(1.0, soulevement / 0.006)     # le passer sous la lame et le soulever
         if r_moi > 0.28:
             r -= 0.04 * (r_moi - 0.28) / 0.105                # danger croissant près du bord
         if any(v > self.p["seuil_ligne"] for v in self.ligne_brute):
