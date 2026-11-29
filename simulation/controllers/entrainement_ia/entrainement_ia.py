@@ -197,12 +197,25 @@ p = lire_parametres()
 env = EnvSumo(sup, p)
 os.makedirs(DOSSIER_MODELES, exist_ok=True)
 
-if "--evaluer" in args:
+if any("evaluer" in a for a in sys.argv[1:]):
+    import time
+    import torch
+    torch.set_num_threads(1)
+    diag = open(os.path.join(RACINE, "journaux", "evaluation_diag.txt"), "w", encoding="utf-8")
+    def trace(m):
+        diag.write(f"{time.strftime('%H:%M:%S')} {m}\n"); diag.flush()
+    trace("chargement du modèle")
+    modele = PPO.load(CHEMIN_MODELE, device="cpu")
+    trace("modèle chargé")
     sup.simulationSetMode(Supervisor.SIMULATION_MODE_REAL_TIME)
-    modele = PPO.load(CHEMIN_MODELE)
     obs, _ = env.reset()
+    trace("premier reset fait")
+    n = 0
     while True:
         action, _ = modele.predict(obs, deterministic=True)
+        n += 1
+        if n in (1, 2, 10, 100) or n % 1000 == 0:
+            trace(f"pas {n}, action {action}")
         obs, _, fin, coupe, info = env.step(action)
         if fin or coupe:
             print("Fin de manche :", info.get("issue", "temps écoulé"))
