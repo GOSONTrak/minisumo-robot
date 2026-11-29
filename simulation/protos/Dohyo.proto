@@ -1,0 +1,41 @@
+#VRML_SIM R2025a utf8
+# Dohyo mini-sumo : Ø 77 cm, hauteur 2,5 cm, surface noire, bordure blanche de 2,5 cm, lignes de départ.
+# Le disque noir dépasse de 0,4 mm pour que les capteurs IR lisent bien sa couleur.
+# template language: javascript
+
+PROTO Dohyo [
+  field SFVec3f translation 0 0 0
+  field SFFloat rayon       0.385
+  field SFFloat hauteur     0.025
+  field SFFloat bordure     0.025
+]
+{
+  Pose {
+    translation IS translation
+    children [
+      Solid {
+        name "dohyo bordure blanche"
+        translation 0 0 %<= fields.hauteur.value / 2 >%
+        contactMaterial "dohyo"
+        children [ Shape {
+            appearance PBRAppearance { baseColor 0.95 0.95 0.95 roughness 0.7 metalness 0 }
+            geometry Cylinder { radius IS rayon height IS hauteur subdivision 96 }
+          } ]
+        boundingObject Cylinder { radius IS rayon height IS hauteur subdivision 96 }
+      }
+      Solid {
+        name "dohyo surface noire"
+        translation 0 0 %<= fields.hauteur.value + 0.0002 >%
+        contactMaterial "dohyo"
+        children [ Shape {
+            appearance PBRAppearance { baseColor 0.03 0.03 0.03 roughness 0.6 metalness 0 }
+            geometry Cylinder { radius %<= fields.rayon.value - fields.bordure.value >% height 0.0004 subdivision 96 }
+          } ]
+        boundingObject Cylinder { radius %<= fields.rayon.value - fields.bordure.value >% height 0.0004 subdivision 96 }
+      }
+      # lignes de départ (shikiri) : visuel seulement
+      Pose { translation  0.05 0 %<= fields.hauteur.value + 0.0005 >% children [ Shape { appearance PBRAppearance { baseColor 0.45 0.25 0.1 roughness 0.8 metalness 0 } geometry Box { size 0.01 0.10 0.0002 } } ] }
+      Pose { translation -0.05 0 %<= fields.hauteur.value + 0.0005 >% children [ Shape { appearance PBRAppearance { baseColor 0.45 0.25 0.1 roughness 0.8 metalness 0 } geometry Box { size 0.01 0.10 0.0002 } } ] }
+    ]
+  }
+}

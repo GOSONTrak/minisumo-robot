@@ -1,0 +1,142 @@
+#VRML_SIM R2025a utf8
+# Robot mini-sumo (châssis 98 x 98 mm, 2 motoréducteurs N20 + encodeurs, 6 ToF, 3 capteurs de ligne, IMU).
+# Repère Webots : x vers l'avant, y vers la gauche, z vers le haut. Origine au sol, au centre de l'empreinte.
+# template language: javascript
+
+PROTO MiniSumo [
+  field SFVec3f    translation     0 0 0.0254
+  field SFRotation rotation        0 0 1 0
+  field SFString   name            "minisumo"
+  field SFString   controller      "cerveau_minisumo"
+  field MFString   controllerArgs  []
+  field SFBool     supervisor      FALSE
+  field SFFloat    masse           0.30          # kg (500 g maximum en compétition)
+  field SFColor    couleurChassis  0.08 0.08 0.09
+  field SFColor    couleurAccent   0.90 0.28 0.03
+  field SFFloat    amortissementMoteur 0.00477   # couple_blocage / vitesse_vide (N.m.s/rad), pente du moteur CC
+  field SFFloat    frottementReducteur 0.004     # frottement sec du réducteur (N.m)
+]
+{
+  Robot {
+    translation IS translation
+    rotation IS rotation
+    name IS name
+    controller IS controller
+    controllerArgs IS controllerArgs
+    supervisor IS supervisor
+    contactMaterial "lame"
+    children [
+      # ---------------- visuel (maillages STL en mm -> échelle 0.001, axe avant +y du modèle -> +x Webots)
+      Transform {
+        rotation 0 0 1 -1.5708
+        scale 0.001 0.001 0.001
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor IS couleurChassis roughness 0.55 metalness 0 }
+            geometry Mesh { url "meshes/chassis_minisumo.stl" }
+          }
+          Shape {
+            appearance PBRAppearance { baseColor IS couleurAccent roughness 0.5 metalness 0 }
+            geometry Mesh { url "meshes/brides_moteur_x2.stl" }
+          }
+          Shape {
+            appearance PBRAppearance { baseColor IS couleurAccent roughness 0.5 metalness 0 }
+            geometry Mesh { url "meshes/plateau_pcb.stl" }
+          }
+        ]
+      }
+      Pose {
+        translation 0.003 0 0.0428
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.02 0.3 0.12 roughness 0.4 metalness 0 }
+            geometry Box { size 0.0511 0.0545 0.0016 }
+          }
+        ]
+      }
+      Pose {
+        translation 0.006 0 0.0125
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.12 0.28 0.7 roughness 0.4 metalness 0 }
+            geometry Box { size 0.056 0.057 0.013 }
+          }
+        ]
+      }
+
+      # ---------------- roues motrices (axe des roues à x = -0.031, z = 0.015)
+      HingeJoint {
+        jointParameters HingeJointParameters { axis 0 1 0 anchor -0.031 0.044 0.015 dampingConstant IS amortissementMoteur staticFriction IS frottementReducteur }
+        device [
+          RotationalMotor { name "moteur_gauche" maxVelocity 60 maxTorque 0.3 }
+          PositionSensor { name "encodeur_gauche" }
+        ]
+        endPoint Solid {
+          translation -0.031 0.044 0.015
+          rotation 1 0 0 1.5708
+          name "roue gauche"
+          contactMaterial "pneu"
+          children [ DEF ROUE Shape {
+              appearance PBRAppearance { baseColor 0.03 0.03 0.03 roughness 0.9 metalness 0 }
+              geometry Cylinder { radius 0.015 height 0.010 subdivision 32 }
+            } ]
+          boundingObject Cylinder { radius 0.015 height 0.010 subdivision 32 }
+          physics Physics { density -1 mass 0.008 }
+        }
+      }
+      HingeJoint {
+        jointParameters HingeJointParameters { axis 0 1 0 anchor -0.031 -0.044 0.015 dampingConstant IS amortissementMoteur staticFriction IS frottementReducteur }
+        device [
+          RotationalMotor { name "moteur_droit" maxVelocity 60 maxTorque 0.3 }
+          PositionSensor { name "encodeur_droit" }
+        ]
+        endPoint Solid {
+          translation -0.031 -0.044 0.015
+          rotation 1 0 0 1.5708
+          name "roue droite"
+          contactMaterial "pneu"
+          children [ USE ROUE ]
+          boundingObject Cylinder { radius 0.015 height 0.010 subdivision 32 }
+          physics Physics { density -1 mass 0.008 }
+        }
+      }
+
+      # ---------------- ToF Waveshare Mini (sortie en mm, bruit ~2 %), hauteur ~27 mm
+      DistanceSensor { name "tof_avant_gauche"  translation 0.0375  0.016 0.026 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+      DistanceSensor { name "tof_avant_droit"   translation 0.0375 -0.016 0.026 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+      DistanceSensor { name "tof_gauche"  translation 0.015  0.0505 0.026 rotation 0 0 1  1.5708 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+      DistanceSensor { name "tof_droit"   translation 0.015 -0.0505 0.026 rotation 0 0 1 -1.5708 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+      DistanceSensor { name "tof_arriere_gauche" translation -0.0505  0.016 0.028 rotation 0 0 1 3.14159 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+      DistanceSensor { name "tof_arriere_droit"  translation -0.0505 -0.016 0.028 rotation 0 0 1 3.14159 type "laser" aperture 0.04 lookupTable [ 0.02 20 0, 2.0 2000 0.02 ] }
+
+      # ---------------- capteurs de ligne IR (vers le bas, sous le plancher ; blanc -> valeur élevée, noir -> faible)
+      DistanceSensor { name "ligne_avant_gauche" translation  0.018  0.040 0.0025 rotation 0 1 0 1.5708 type "infra-red" lookupTable [ 0 1000 0.02, 0.02 0 0 ] }
+      DistanceSensor { name "ligne_avant_droit"  translation  0.018 -0.040 0.0025 rotation 0 1 0 1.5708 type "infra-red" lookupTable [ 0 1000 0.02, 0.02 0 0 ] }
+      DistanceSensor { name "ligne_arriere"      translation -0.043  0      0.0025 rotation 0 1 0 1.5708 type "infra-red" lookupTable [ 0 1000 0.02, 0.02 0 0 ] }
+
+      # ---------------- inertiel (gyro bruité pour l'EKF) + vérité terrain (journal uniquement)
+      Gyro { name "gyro" lookupTable [ -40 -40 0.01, 40 40 0.01 ] }
+      Accelerometer { name "accelerometre" }
+      InertialUnit { name "verite_orientation" }
+      GPS { name "verite_position" }
+
+      # ---------------- communication : arbitre (START/STOP), passerelle MQTT (télémétrie/commandes)
+      Receiver { name "recepteur" channel -1 }
+      Emitter { name "emetteur" channel 2 }
+    ]
+    boundingObject Group {
+      children [
+        Pose { translation -0.007 0 0.0195 children [ Box { size 0.082 0.076 0.033 } ] }
+        Pose { translation  0.011 0 0.0185 children [ Box { size 0.048 0.098 0.031 } ] }
+        Pose { translation  0.0005 0 0.039 children [ Box { size 0.081 0.093 0.006 } ] }
+        # lame : plaque inclinée de 57°, bord d'attaque à 0,3 mm du sol
+        Pose { translation 0.0421 0 0.0113 rotation 0 1 0 0.996 children [ Box { size 0.0257 0.098 0.002 } ] }
+      ]
+    }
+    physics Physics {
+      density -1
+      mass IS masse
+      centerOfMass [ 0.006 0 0.014 ]
+    }
+  }
+}

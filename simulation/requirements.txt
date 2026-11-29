@@ -1,0 +1,8 @@
+# Paquets Python pour la simulation (à installer dans le Python utilisé par Webots)
+numpy
+pandas
+matplotlib
+paho-mqtt>=1.6          # passerelle MQTT et ESP32 dans la boucle
+gymnasium>=0.29         # entraînement IA
+stable-baselines3>=2.3  # PPO (installe aussi PyTorch)
+tensorboard             # suivi de l'entraînement (optionnel)

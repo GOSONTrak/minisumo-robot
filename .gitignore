@@ -6,3 +6,13 @@
 RobotHMI/bin/
 RobotHMI/obj/
 esp32/.pio/
+
+# Simulation Webots : fichiers générés
+simulation/journaux/*.csv
+simulation/journaux/*.png
+simulation/journaux/tensorboard/
+simulation/modeles/*.zip
+simulation/controllers/**/build/
+simulation/controllers/cerveau_minisumo/cerveau_minisumo
+simulation/controllers/cerveau_minisumo/cerveau_minisumo.exe
+**/__pycache__/

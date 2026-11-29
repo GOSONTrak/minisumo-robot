@@ -1,0 +1,45 @@
+# Paramètres partagés par le contrôleur C++ (Webots), les scripts Python et, à terme, le firmware ESP32.
+# Format : cle = valeur   (unités SI : m, s, rad, N.m, V)
+# Les lignes qui commencent par # sont ignorées.
+
+# --- Motoréducteur JGA12-N20 (à ajuster selon la variante achetée) ---
+moteur_tension_nominale = 12.0
+moteur_vitesse_vide_tr_min = 300.0      # vitesse à vide de l'arbre de sortie, à la tension nominale
+moteur_couple_blocage = 0.15            # couple de blocage en sortie de réducteur, à la tension nominale (N.m)
+batterie_tension = 7.4                  # 2 x LiPo 2S en parallèle
+
+# --- Roues et encodeurs ---
+roue_rayon = 0.015
+roue_entraxe = 0.088
+encodeur_impulsions_par_tour_roue = 1400   # 7 impulsions x 4 (quadrature) x rapport du réducteur (~50)
+
+# --- Boucle de commande ---
+periode_commande = 0.008                # 125 Hz, comme sur l'ESP32
+
+# --- PID de vitesse de roue (sortie : rapport cyclique -1..1) ---
+pid_kp = 0.06
+pid_ki = 1.5
+pid_kd = 0.0
+pid_limite_integrale = 0.8
+
+# --- Stratégie ---
+seuil_detection = 0.60                  # distance ToF (m) en dessous de laquelle l'adversaire est vu
+seuil_ligne = 400                       # valeur IR au-dessus de laquelle on est sur la bordure blanche
+vitesse_attaque = 1.0                   # fraction de la vitesse maximale
+vitesse_recherche = 0.45
+duree_recul_bord = 0.25                 # s
+duree_demi_tour_bord = 0.30             # s
+
+# --- EKF [x, y, theta, v, omega] ---
+ekf_q_position = 1e-6
+ekf_q_angle = 1e-6
+ekf_q_vitesse = 0.5
+ekf_q_rotation = 4.0
+ekf_r_vitesse_encodeurs = 0.0004
+ekf_r_rotation_encodeurs = 0.04
+ekf_r_gyro = 0.0009
+
+# --- Passerelle MQTT (jumeau numérique / IHM / ESP32 dans la boucle) ---
+mqtt_hote = localhost
+mqtt_port = 1883
+mqtt_prefixe = minisumo
