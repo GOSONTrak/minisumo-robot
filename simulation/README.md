@@ -81,7 +81,7 @@ Le robot A n'a pas de cerveau simulé : il publie ses capteurs sur `minisumo/esp
 - **Moteur** : droite couple-vitesse d'un moteur CC. Par défaut, JGA12-N20 à 300 tr/min sous 12 V avec un couple de blocage de 0,15 N·m, alimenté en 7,4 V, ce qui donne environ 19 rad/s à la roue, soit environ 0,29 m/s. **À ajuster selon la variante achetée.** Si tu changes `moteur_couple_blocage` ou `moteur_vitesse_vide_tr_min`, mets à jour `amortissementMoteur` (= couple de blocage ÷ vitesse à vide en rad/s) dans le robot.
 - **Encodeurs** : 1 400 impulsions par tour de roue, quantifiées comme les vrais.
 - **Adhérence** : pneu/dohyo μ = 1,1 ; lame/dohyo μ = 0,25. **Masse** : 300 g par défaut (champ `masse`, 500 g maximum).
-- **ToF** : 2 à 200 cm, bruit d'environ 2 %, 50 Hz. **Capteurs de ligne** : réflexion IR, blanc ≈ 900, noir ≈ 50.
+- **ToF** : 2 à 200 cm, bruit d'environ 2 %, 50 Hz. **Capteurs de ligne** : réflexion IR, noir ≈ 420, blanc ≈ 800 (seuil 600).
 - Les capteurs `verite_*` (GPS, orientation) ne servent qu'aux journaux, pour évaluer l'EKF. Le cerveau ne les utilise pas, sauf pour initialiser l'EKF au départ.
 
 ## Limites connues

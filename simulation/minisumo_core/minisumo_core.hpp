@@ -26,7 +26,7 @@ struct Parametres {
   float periode_commande = 0.008f;
   float pid_kp = 0.06f, pid_ki = 1.5f, pid_kd = 0.0f, pid_limite_integrale = 0.8f;
   float seuil_detection = 0.60f;
-  float seuil_ligne = 400.0f;
+  float seuil_ligne = 600.0f;
   float vitesse_attaque = 1.0f, vitesse_recherche = 0.45f;
   float duree_recul_bord = 0.25f, duree_demi_tour_bord = 0.30f;
   float ekf_q_position = 1e-6f, ekf_q_angle = 1e-6f, ekf_q_vitesse = 0.5f, ekf_q_rotation = 4.0f;

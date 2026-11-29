@@ -24,7 +24,7 @@ pid_limite_integrale = 0.8
 
 # --- Stratégie ---
 seuil_detection = 0.60                  # distance ToF (m) en dessous de laquelle l'adversaire est vu
-seuil_ligne = 400                       # valeur IR au-dessus de laquelle on est sur la bordure blanche
+seuil_ligne = 600                       # IR simulé : noir ~420, blanc ~800
 vitesse_attaque = 1.0                   # fraction de la vitesse maximale
 vitesse_recherche = 0.45
 duree_recul_bord = 0.25                 # s

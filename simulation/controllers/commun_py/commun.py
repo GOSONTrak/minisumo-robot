@@ -57,7 +57,7 @@ def construire_observation(tof_m, ligne, w_g, w_d, gyro_z, p):
 def hors_dohyo(position):
     """Vrai si le robot est tombé ou a quitté la surface du dohyo."""
     x, y, z = position
-    return z < HAUTEUR_DOHYO - 0.012 or math.hypot(x, y) > RAYON_DOHYO + 0.03
+    return z < HAUTEUR_DOHYO - 0.006 or math.hypot(x, y) > RAYON_DOHYO + 0.015
 
 
 def message_texte(recepteur):
