@@ -35,13 +35,15 @@ DEF ROBOT_A MiniSumo {
   translation -0.15 0 0.0254
   name "robot_a"
   controller "entrainement_ia"
-  controllerArgs [ "--pas=1000000" ]
+  controllerArgs [ "--pas=2000000" ]
+  masse 0.48
   supervisor TRUE
 }
 DEF ROBOT_B MiniSumo {
   translation 0.15 0 0.0254
   rotation 0 0 1 3.14159
   name "robot_b"
+  masse 0.48
   controllerArgs [ "--strategie=prudente" ]
   couleurChassis 0.85 0.85 0.85
   couleurAccent 0.1 0.35 0.9

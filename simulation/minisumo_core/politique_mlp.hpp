@@ -9,7 +9,8 @@ namespace minisumo {
 class PolitiqueMLP {
  public:
   static constexpr int LARGEUR_MAX = 128;
-  bool disponible() const { return poids::DISPONIBLE; }
+  // disponible seulement si le réseau exporté attend bien TAILLE_OBS entrées
+  bool disponible() const { return poids::DISPONIBLE && poids::TAILLES[0] == TAILLE_OBS; }
 
   // obs : TAILLE_OBS valeurs ; sortie : 2 rapports cycliques dans [-1, 1]
   void evaluer(const float* obs, float sortie[2]) const {

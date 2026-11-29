@@ -4,7 +4,7 @@
 
 namespace minisumo {
 
-enum class TypeStrategie { ATTAQUE, PRUDENTE, IA, ESSAI_PID, MANUEL };
+enum class TypeStrategie { ATTAQUE, PRUDENTE, IA, ESSAI_PID, MANUEL, DEFENSEUR };
 enum class Etat { ATTENTE, RECHERCHE, ALIGNEMENT, ATTAQUE, BORD_RECUL, BORD_DEMI_TOUR, BORD_AVANCE, ARRET, ESSAI, MANUEL, IA };
 
 inline const char* nom_etat(Etat e) {
@@ -22,6 +22,7 @@ inline TypeStrategie strategie_depuis_texte(const char* t) {
   if (!std::strcmp(t, "ia")) return TypeStrategie::IA;
   if (!std::strcmp(t, "essai_pid")) return TypeStrategie::ESSAI_PID;
   if (!std::strcmp(t, "manuel")) return TypeStrategie::MANUEL;
+  if (!std::strcmp(t, "defenseur")) return TypeStrategie::DEFENSEUR;
   return TypeStrategie::ATTAQUE;
 }
 
@@ -32,6 +33,7 @@ class Cerveau {
   EKF ekf;
   PID pid_g, pid_d;
   PolitiqueMLP politique;
+  PileObservations pile;
 
   // --- télémétrie (lecture seule)
   Etat etat = Etat::ARRET;
@@ -53,6 +55,7 @@ class Cerveau {
     t_depart_ = temps + delai; t_essai0_ = temps;
     pid_g.reset(); pid_d.reset(); ekf.reset(x0, y0, th0);
     premier_ = true;
+    pile.vider();
     if (strategie == TypeStrategie::ESSAI_PID) etat = Etat::ESSAI;
     else if (strategie == TypeStrategie::MANUEL) etat = Etat::MANUEL;
     else etat = Etat::ATTENTE;
@@ -108,8 +111,10 @@ class Cerveau {
     if (etat == Etat::ATTENTE) { vitesses(0, 0); if (t >= t_depart_) changer(Etat::RECHERCHE, t); else return; }
 
     if (strategie == TypeStrategie::IA && politique.disponible()) {
-      float obs[TAILLE_OBS], out[2];
-      construire_observation(c, w_g, w_d, p.omega_max(), p.seuil_ligne, obs);
+      float base[TAILLE_OBS_BASE], obs[TAILLE_OBS], out[2];
+      construire_observation(c, w_g, w_d, p.omega_max(), p.seuil_ligne, ekf.s[0], ekf.s[1], ekf.s[2], base);
+      pile.ajouter(base);
+      pile.assembler(obs);
       politique.evaluer(obs, out);
       etat = Etat::IA; consigne_directe = true; cible_g = out[0]; cible_d = out[1];
       return;
@@ -144,6 +149,21 @@ class Cerveau {
       changer(Etat::BORD_RECUL, t); vitesses(-0.8f, -0.8f); return;
     }
     if (bord_ar) { changer(Etat::BORD_AVANCE, t); vitesses(0.8f, 0.8f); return; }
+
+    // --- défenseur : reste près de sa position, fait toujours face, charge seulement de face
+    if (strategie == TypeStrategie::DEFENSEUR) {
+      if (av_g && av_d) {
+        changer(Etat::ATTAQUE, t);
+        float ecart = borner((c.tof_m[1] - c.tof_m[0]) * 4.0f, -0.3f, 0.3f);
+        vitesses(1.0f - ecart, 1.0f + ecart); return;
+      }
+      changer(Etat::ALIGNEMENT, t);
+      if (av_g || av_d) { dernier_cote_ = av_g ? 1 : -1; if (av_g) vitesses(0.1f, 0.9f); else vitesses(0.9f, 0.1f); return; }
+      if (g || d) { dernier_cote_ = g ? 1 : -1; vitesses(-0.95f * dernier_cote_, 0.95f * dernier_cote_); return; }
+      if (ar) { dernier_cote_ = (c.tof_m[4] < c.tof_m[5]) ? 1 : -1; vitesses(-1.0f * dernier_cote_, 1.0f * dernier_cote_); return; }
+      changer(Etat::RECHERCHE, t);
+      vitesses(-0.3f * dernier_cote_, 0.3f * dernier_cote_); return;   // scrute sur place
+    }
 
     // --- adversaire
     if (av_g && av_d) {

@@ -127,10 +127,10 @@ PROTO MiniSumo [
     boundingObject Group {
       children [
         Pose { translation -0.007 0 0.0195 children [ Box { size 0.082 0.076 0.033 } ] }
-        Pose { translation  0.011 0 0.0185 children [ Box { size 0.048 0.098 0.031 } ] }
+        Pose { translation  0.012 0 0.0185 children [ Box { size 0.050 0.098 0.031 } ] }
         Pose { translation  0.0005 0 0.039 children [ Box { size 0.081 0.093 0.006 } ] }
-        # lame : plaque inclinée de 57°, bord d'attaque à 0,3 mm du sol
-        Pose { translation 0.0421 0 0.0113 rotation 0 1 0 0.996 children [ Box { size 0.0257 0.098 0.002 } ] }
+        # lame : rampe à 28,5° (14 mm, montée de 8 mm), bord d'attaque à 0,4 mm du sol, puis mur avant vertical
+        Pose { translation 0.0424 0 0.0047 rotation 0 1 0 0.497 children [ Box { size 0.0159 0.098 0.0015 } ] }
       ]
     }
     physics Physics {

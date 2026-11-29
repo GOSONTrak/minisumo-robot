@@ -12,7 +12,10 @@ namespace minisumo {
 
 constexpr int NB_TOF = 6;     // 0 avant gauche, 1 avant droit, 2 gauche, 3 droit, 4 arrière gauche, 5 arrière droit
 constexpr int NB_LIGNE = 3;   // 0 avant gauche, 1 avant droit, 2 arrière
-constexpr int TAILLE_OBS = 12;
+constexpr int TAILLE_OBS_BASE = 16;   // 6 ToF, 3 lignes, 2 roues, gyro, x, y, cos θ, sin θ
+constexpr int NB_PILE = 4;            // mémoire courte : les 4 derniers instants (du plus ancien au plus récent)
+constexpr int TAILLE_OBS = TAILLE_OBS_BASE * NB_PILE;
+constexpr float RAYON_DOHYO = 0.385f;
 
 // ---------------------------------------------------------------- paramètres
 struct Parametres {
@@ -170,14 +173,38 @@ class EKF {
   }
 };
 
-// ---------------------------------------------------------------- observation (identique à commun_py/observation.py)
-inline void construire_observation(const Capteurs& c, float w_g, float w_d, float omega_max, float seuil_ligne, float obs[TAILLE_OBS]) {
+// ---------------------------------------------------------------- observation (identique à commun_py/commun.py)
+// x, y, theta : pose estimée par l'EKF dans le repère du dohyo (origine au centre)
+inline void construire_observation(const Capteurs& c, float w_g, float w_d, float omega_max, float seuil_ligne,
+                                   float x, float y, float theta, float obs[TAILLE_OBS_BASE]) {
   for (int i = 0; i < NB_TOF; i++) obs[i] = borner(c.tof_m[i], 0.0f, 1.0f);
   for (int i = 0; i < NB_LIGNE; i++) obs[6 + i] = c.ligne[i] > seuil_ligne ? 1.0f : 0.0f;
   obs[9] = borner(w_g / omega_max, -1.5f, 1.5f);
   obs[10] = borner(w_d / omega_max, -1.5f, 1.5f);
   obs[11] = borner(c.gyro_z / 10.0f, -1.5f, 1.5f);
+  obs[12] = borner(x / RAYON_DOHYO, -1.5f, 1.5f);
+  obs[13] = borner(y / RAYON_DOHYO, -1.5f, 1.5f);
+  obs[14] = std::cos(theta);
+  obs[15] = std::sin(theta);
 }
+
+// Pile des NB_PILE dernières observations (mémoire courte de l'IA)
+class PileObservations {
+ public:
+  void vider() { n_ = 0; }
+  void ajouter(const float* o) {
+    if (n_ == 0) { for (int k = 0; k < NB_PILE; k++) copier(k, o); n_ = NB_PILE; return; }
+    for (int k = 0; k < NB_PILE - 1; k++) for (int i = 0; i < TAILLE_OBS_BASE; i++) pile_[k][i] = pile_[k + 1][i];
+    copier(NB_PILE - 1, o);
+  }
+  void assembler(float sortie[TAILLE_OBS]) const {
+    for (int k = 0; k < NB_PILE; k++) for (int i = 0; i < TAILLE_OBS_BASE; i++) sortie[k * TAILLE_OBS_BASE + i] = pile_[k][i];
+  }
+ private:
+  float pile_[NB_PILE][TAILLE_OBS_BASE] = {};
+  int n_ = 0;
+  void copier(int k, const float* o) { for (int i = 0; i < TAILLE_OBS_BASE; i++) pile_[k][i] = o[i]; }
+};
 
 }  // namespace minisumo
 

@@ -11,7 +11,9 @@ RACINE = os.path.abspath(os.path.join(ICI, "..", ".."))
 
 NOMS_TOF = ["tof_avant_gauche", "tof_avant_droit", "tof_gauche", "tof_droit", "tof_arriere_gauche", "tof_arriere_droit"]
 NOMS_LIGNE = ["ligne_avant_gauche", "ligne_avant_droit", "ligne_arriere"]
-TAILLE_OBS = 12
+TAILLE_OBS_BASE = 16   # 6 ToF, 3 lignes, 2 roues, gyro, x, y, cos θ, sin θ
+NB_PILE = 4            # mémoire courte : 4 derniers instants, du plus ancien au plus récent
+TAILLE_OBS = TAILLE_OBS_BASE * NB_PILE
 
 RAYON_DOHYO = 0.385
 HAUTEUR_DOHYO = 0.0254
@@ -44,13 +46,15 @@ def couple_moteur(p, rapport):
     return p["moteur_couple_blocage"] * rapport * p["batterie_tension"] / p["moteur_tension_nominale"]
 
 
-def construire_observation(tof_m, ligne, w_g, w_d, gyro_z, p):
-    """Identique à minisumo::construire_observation (C++). Retourne une liste de 12 flottants."""
+def construire_observation(tof_m, ligne, w_g, w_d, gyro_z, p, x, y, theta):
+    """Identique à minisumo::construire_observation (C++). Retourne TAILLE_OBS_BASE flottants.
+    x, y, theta : pose sur le dohyo (estimée par l'EKF sur le robot)."""
     om = omega_max(p)
     b = lambda v, a, c: max(a, min(c, v))
     obs = [b(d, 0.0, 1.0) for d in tof_m]
     obs += [1.0 if v > p["seuil_ligne"] else 0.0 for v in ligne]
     obs += [b(w_g / om, -1.5, 1.5), b(w_d / om, -1.5, 1.5), b(gyro_z / 10.0, -1.5, 1.5)]
+    obs += [b(x / RAYON_DOHYO, -1.5, 1.5), b(y / RAYON_DOHYO, -1.5, 1.5), math.cos(theta), math.sin(theta)]
     return obs
 
 
