@@ -25,6 +25,8 @@
 #include "SensorSwitch.hpp"
 #include "CommunicationManager.hpp"
 #include "Tasks.hpp"
+#include "StrategyIA.hpp"
+
 
 static constexpr const char* WIFI_SSID       = "S25Ultra";
 static constexpr const char* WIFI_PASS       = "sylvain123";
@@ -42,6 +44,7 @@ TaskHandle_t      g_cmdTask   = nullptr;
 
 DriverLedRGB        led;
 StrategyManager     stratManager;
+StrategyIA          stratIA;
 AdamantineStrategy  stratAdamantine;
 BerserkerStrategy   stratBerserker;
 TrackStrategy       stratTrack;
@@ -202,6 +205,7 @@ void setup() {
     stratManager.registerStrategy(&stratTriangle);
     stratManager.registerStrategy(&stratMPC);
     stratManager.registerStrategy(&stratQ);
+    stratManager.registerStrategy(&stratIA);
     led.init();
     RobotContext::instance().setState(RobotConstants::State::STANDBY);
 

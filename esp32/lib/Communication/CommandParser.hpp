@@ -13,6 +13,7 @@
 //    STOP                          arrêt moteurs + état STANDBY
 //    RESET                         alias STOP
 //    POSE:RESET                    remet l'EKF à (0, 0, 0)
+//    REBOOT                        arrête les moteurs puis redémarre l'ESP32
 //
 //  Stratégies
 //    STRATEGY:<nom>                ex. STRATEGY:Square
@@ -73,7 +74,8 @@ enum class CommandType : uint8_t {
     LED,
     SEQUENCE,
     WHEEL_LEFT,
-    WHEEL_RIGHT
+    WHEEL_RIGHT,
+    REBOOT
 };
 
 struct RobotCommand {
@@ -115,6 +117,9 @@ inline RobotCommand parseCommand(const char* raw) {
     }
     else if (strcmp(raw, "RESET") == 0) {
         cmd.type = CommandType::RESET;
+    }
+    else if (strcmp(raw, "REBOOT") == 0) {
+        cmd.type = CommandType::REBOOT;
     }
     else if (strcmp(raw, "POSE:RESET") == 0) {
         cmd.type = CommandType::POSE_RESET;

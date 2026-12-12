@@ -349,9 +349,8 @@ void taskStrategy(void* pvParameters)
             // Appui long → arrêt d'urgence
             if (press == PressType::LONG) {
                 LOG("[Strategy] Arrêt d'urgence");
-                ctx.setState(RobotConstants::State::STANDBY);
-                ctx.setMotorSpeeds({});
-                ctx.setLidarEnabled(false);
+                ctx.requestStop();
+                state = RobotConstants::State::STANDBY;
             }
 
             // Double appui rapide → cycle de stratégie
@@ -367,18 +366,21 @@ void taskStrategy(void* pvParameters)
         if (batt.isValid && batt.value.scalar > 0.0f && batt.value.scalar <= 5.80f &&
             state != RobotConstants::State::STANDBY) {
             LOG("[Strategy] BATTERIE CRITIQUE → STANDBY force");
-            ctx.setState(RobotConstants::State::STANDBY);
-            ctx.setMotorSpeeds({});
+            ctx.requestStop();
             vTaskDelay(RTOSConfig::PERIOD_STRATEGY);
             continue;
         }
 
         // ── Exécution stratégie (seulement hors STANDBY) ─────
         if (state != RobotConstants::State::STANDBY) {
+            const uint32_t stopSeq = ctx.getStopSeq();   // avant d'exécuter
             ctx.setLidarEnabled(manager->currentNeedsLidar());
             ctx.setLqrEnabled(manager->currentNeedsLQR());
             RobotConstants::ActionCommand cmd = manager->executeStrategy(ctx);
-            ctx.setMotorSpeeds(cmd);
+            if (!ctx.commitStrategyOutput(cmd, stopSeq)) {
+                ctx.setLidarEnabled(false);
+                LOG("[Strategy] STOP recu pendant l'execution -> commande ignoree");
+            }
         } else {
             ctx.setLidarEnabled(false);
         }
@@ -837,9 +839,15 @@ void taskCommand(void* pvParameters)
                 break;
 
             case CommandType::STOP:
-                ctx.setState(RobotConstants::State::STANDBY);
-                ctx.setMotorSpeeds({});
-                ctx.setLidarEnabled(false);
+                ctx.requestStop();   // ne peut plus être écrasé par taskStrategy
+                LOG("[CMD] STOP");
+                break;
+
+            case CommandType::REBOOT:
+                ctx.requestStop();                  // moteurs à 0 avant de couper
+                LOG("[CMD] REBOOT");
+                vTaskDelay(pdMS_TO_TICKS(300));     // laisse taskMotors appliquer 0 et le log partir
+                ESP.restart();
                 break;
 
             case CommandType::RESET:

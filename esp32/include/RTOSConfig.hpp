@@ -59,17 +59,17 @@ namespace RTOSConfig {
 
     // ── Périodes de mise à jour (ms → ticks) ────────────────────
     constexpr TickType_t PERIOD_SENSORS   = pdMS_TO_TICKS(20);   // 50 Hz
-    constexpr TickType_t PERIOD_STRATEGY  = pdMS_TO_TICKS(50);   // 20 Hz
+    constexpr TickType_t PERIOD_STRATEGY  = pdMS_TO_TICKS(32);   // 20 Hz
     constexpr TickType_t PERIOD_MOTORS    = pdMS_TO_TICKS(10);   // 100 Hz
     constexpr TickType_t PERIOD_COMM      = pdMS_TO_TICKS(100);  // 10 Hz
     constexpr TickType_t PERIOD_ENCODER   = pdMS_TO_TICKS(5);    // 200 Hz
     constexpr TickType_t PERIOD_LED       = pdMS_TO_TICKS(100); // 10 Hz
+  
 
     // ── Logger queue ─────────────────────────────────────────────
     constexpr uint8_t  LOG_QUEUE_SIZE   = 16;   // nb messages en attente max
     constexpr uint8_t  LOG_MSG_MAX_LEN  = 128;  // longueur max d'un message
 }
-
 // ───────────────────────────────────────────────────────────────
 //  Mutex global — protège Serial (défini dans main.cpp)
 // ───────────────────────────────────────────────────────────────

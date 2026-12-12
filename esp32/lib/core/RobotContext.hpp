@@ -205,6 +205,42 @@ public:
         _lock(); auto cmd = _motorSpeeds; _unlock(); return cmd;
     }
 
+    // ── Arrêt prioritaire ─────────────────────────────────────
+    //  Problème corrigé : taskStrategy lit l'état, exécute la stratégie
+    //  (qui peut elle-même faire setState(ATTACK)), puis écrit les
+    //  moteurs. Un STOP reçu PENDANT l'exécution était écrasé par ces
+    //  deux écritures → le robot repartait.
+    //  Solution : chaque arrêt incrémente _stopSeq ; taskStrategy note
+    //  la valeur avant d'exécuter et commitStrategyOutput() refuse la
+    //  commande (sous le même verrou) si un arrêt est arrivé entre-temps.
+    void requestStop() {
+        _lock();
+        _stopSeq++;
+        _state        = RobotConstants::State::STANDBY;
+        _motorSpeeds  = {};
+        _lidarEnabled = false;
+        _unlock();
+    }
+
+    uint32_t getStopSeq() {
+        _lock(); auto s = _stopSeq; _unlock(); return s;
+    }
+
+    // Écrit la commande de la stratégie, sauf si un arrêt a eu lieu depuis
+    // seqAvant. Renvoie false (et force STANDBY + moteurs à 0) dans ce cas.
+    bool commitStrategyOutput(const RobotConstants::ActionCommand& cmd, uint32_t seqAvant) {
+        _lock();
+        const bool stoppe = (_stopSeq != seqAvant);
+        if (stoppe) {
+            _state       = RobotConstants::State::STANDBY;
+            _motorSpeeds = {};
+        } else {
+            _motorSpeeds = cmd;
+        }
+        _unlock();
+        return !stoppe;
+    }
+
 private:
 
     RobotContext() {
@@ -213,6 +249,7 @@ private:
 
     // ── Données internes ──────────────────────────────────────
     RobotConstants::State         _state       = RobotConstants::State::STANDBY;
+    uint32_t                      _stopSeq     = 0;   // incrémenté à chaque arrêt (requestStop)
     SensorData                    _lidarData;
     bool                          _lidarEnabled    = false;
     bool                          _lqrEnabled      = true;
