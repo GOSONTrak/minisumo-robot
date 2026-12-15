@@ -21,6 +21,15 @@ Le robot exécute des stratégies autonomes (carré, triangle, recherche lidar) 
 
 ---
 
+## Carte électronique dédiée (PCB v2)
+
+Le robot passe du prototype sur ESP32 DevKit à une carte 4 couches conçue dans Altium et assemblée par JLCPCB :
+ESP32-S3, 2 × DRV8213, IMU LSM6DSV16X, 6 capteurs ToF via TCA9548A, USB-C natif.
+
+➡️ Détails, images et fichiers de fabrication : [`hardware/pcb-v2`](hardware/pcb-v2)
+
+---
+
 ## Installation
 
 ### 1. Prérequis
